@@ -1,4 +1,4 @@
-[submodule "td"]
-	path = td
+[submodule "src/td"]
+    path = src/td
 	url = https://github.com/tdlib/td
 	ignore = dirty

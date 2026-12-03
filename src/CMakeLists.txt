@@ -12,6 +12,12 @@ target_sources(mapper
     PRIVATE
     main.cpp
 )
-
 target_compile_features(mapper PUBLIC cxx_std_20)
-target_link_libraries(mapper PRIVATE tgmap)
+
+add_subdirectory(td)
+
+target_link_libraries(mapper
+    PRIVATE
+    tgmap
+    Td::TdStatic
+)
