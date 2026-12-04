@@ -1,23 +1,21 @@
-add_library(tgmap
+add_library(tgmap STATIC
     ChannelGraph.cpp        headers/ChannelGraph.hpp
     ChannelNode.cpp         headers/ChannelNode.hpp
     ChannelConnection.cpp   headers/ChannelConnection.hpp
 )
-
 target_include_directories(tgmap PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/headers)
-target_link_directories(tgmap PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-
-add_executable(mapper)
-target_sources(mapper
+target_link_libraries(tgmap
+    PUBLIC
+    Td::TdStatic
     PRIVATE
-    main.cpp
+    tgmapper::options
 )
-target_compile_features(mapper PUBLIC cxx_std_20)
+tgmapper_enable_clang_tidy(tgmap)
 
-add_subdirectory(td)
-
+add_executable(mapper main.cpp)
 target_link_libraries(mapper
     PRIVATE
     tgmap
-    Td::TdStatic
+    tgmapper::options
 )
+tgmapper_enable_clang_tidy(mapper)
