@@ -15,7 +15,7 @@ CMAKE_COMMON := \
 	-DCMAKE_C_COMPILER=gcc-11 \
 	-DCMAKE_CXX_COMPILER=$(CXX)
 
-TOCLEAN := debug release .cache
+TOCLEAN := build debug release .cache
 
 .PHONY: debug release c clean t test ft fast-test all
 

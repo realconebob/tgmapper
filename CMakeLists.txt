@@ -20,7 +20,7 @@ check_pie_supported()
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 add_compile_options(
-    "$<$<CONFIG:Release>:-march=native;-fstack-protector-strong;-fstack-clash-protection;-fcf-protection=full;-U_FORTIFY_SOURCE;-D_FORTIFY_SOURCE=3;-D_GLIBCXX_ASSERTIONS>")
+    "$<$<CONFIG:Release>:-march=native;-fstack-protector-strong;-fstack-clash-protection;-fcf-protection=full;-U_FORTIFY_SOURCE;-D_FORTIFY_SOURCE=2;-D_GLIBCXX_ASSERTIONS>")
 add_link_options(
     "$<$<CONFIG:Release>:LINKER:-z,relro,-z,now,-z,noexecstack>")
 
