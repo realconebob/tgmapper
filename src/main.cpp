@@ -1,8 +1,8 @@
 #include "Helpers.hpp"
-#include "headers/ChannelGraph.hpp"
-#include "headers/ChannelNode.hpp"
-#include "headers/ChannelConnection.hpp"
-#include "td/tdlib/include/td/telegram/td_api.h"
+#include "ChannelGraph.hpp"
+#include "ChannelNode.hpp"
+#include "ChannelConnection.hpp"
+#include <td/telegram/td_api.h>
 
 #include <cstdio>
 

@@ -3,7 +3,8 @@
 
 #include "Helpers.hpp"
 #include "ChannelNode.hpp"
-#include "../td/tdlib/include/td/telegram/td_api.h"
+#include "ChannelConnection.hpp"
+#include <td/telegram/td_api.h>
 
 #include <unordered_map>
 
@@ -14,8 +15,12 @@ class ChannelGraph {
     const std::unordered_map<int53, ChannelNode>& channels() const;
     std::unordered_map<int53, ChannelNode>& channels();
 
+    const std::unordered_map<int53, ChannelConnection>& connections() const;
+    std::unordered_map<int53, ChannelConnection>& connections();
+
     protected:
     std::unordered_map<int53, ChannelNode> channels_;
+    std::unordered_map<int53, ChannelConnection> connections_;
 };
 
 }
