@@ -12,33 +12,49 @@ namespace tgmapper {
 class ChannelNode {
     public:
 
-    enum TYPE: uint8_t {
-        UNDEF,      // Default enum value, unset
+    enum class TYPE: uint8_t {
+        UNDEF,      /// Default enum value, unset
 
-        BASIC,      // Basic group chat, 0-200 users
-        PRIVATE,    // Direct message
-        SECRET,     // Encrypted direct message, I believe
-        SUPER,      // Group chat with unlimited users
-        CHANNEL,    // Special type of supergroup, being the one this project is interested in
+        BASIC,      /// Basic group chat, 0-200 users
+        PRIVATE,    /// Direct message
+        SECRET,     /// Encrypted direct message, I believe
+        SUPER,      /// Group chat with unlimited users
+        CHANNEL,    /// Special type of supergroup, being the one this project is interested in
 
-        TOOBIG      // Guard for end of enum, OOB
+        TOOBIG      /// Guard for end of enum, OOB
     };
 
-    ChannelNode(int53 id, TYPE type): id_(id), type_(type) {
-        if(type_ <= UNDEF || type_ >= TOOBIG) throw std::invalid_argument("Passed type is invalid:" + type_to_string(type_));
+    ChannelNode(ChatID id, TYPE type): id_(id), type_(type) {
+        if(type_ <= TYPE::UNDEF || type_ >= TYPE::TOOBIG) throw std::invalid_argument("Passed type is invalid:" + type_to_string(type_));
     }
 
-    int53 id() const {return id_;}
+    ChatID id() const {return id_;}
     TYPE type() const {return type_;}
 
     protected:
     // Other metadata can go here
-    int53 id_;
+    ChatID id_;
     TYPE type_;
 
     ChannelNode() = default;
 
-    std::string type_to_string(TYPE type) const;
+    std::string type_to_string(TYPE type) const {
+        switch(type) {
+            case TYPE::UNDEF:     return std::string("Undefined type");
+
+            case TYPE::BASIC:     return std::string("Basic chat");
+            case TYPE::PRIVATE:   return std::string("Direct message");
+            case TYPE::SECRET:    return std::string("Encrypted direct message");
+            case TYPE::SUPER:     return std::string("Group chat with unlimited users");
+            case TYPE::CHANNEL:   return std::string("Broadcast superchat / channel");
+
+            case TYPE::TOOBIG:    return std::string("Type OOB");
+        }
+
+        if(type <= TYPE::UNDEF)   return std::string("Unknown type (<= UNDEF)");
+        if(type >= TYPE::TOOBIG)  return std::string("Unknown type (>= TOOBIG)");
+        return std::string("Unknown type");
+    }
 };
 
 }

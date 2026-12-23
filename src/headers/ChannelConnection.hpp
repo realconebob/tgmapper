@@ -4,28 +4,38 @@
 #include "Helpers.hpp"
 #include <td/telegram/td_api.h>
 
-#include <string>
+#include <algorithm>
+#include <vector>
 
 namespace tgmapper {
+
+using ForwardEvent = int; /// TODO: Replace with actual forward event
 
 /**
  * @brief Represents a connection between two channels
  *
  */
 class ChannelConnection {
-    public:
-    std::string link() const;
-    int53 from() const;
-    int53 to() const;
-    int53 id() const;
-
-    ChannelConnection(int53 from, int53 to, std::string link): from_(from), to_(to), link_{link} {}
-
     protected:
     ChannelConnection() = default;
 
-    int53 from_, to_;
-    std::string link_;
+    ChatID from_{0}, to_{0};
+    std::vector<ForwardEvent> forwards_{};
+
+
+    public:
+    ChannelConnection(ChatID from, ChatID to, const std::vector<ForwardEvent>& forwards): from_(from), to_(to), forwards_(forwards) {}
+    ChannelConnection(ChatID from, ChatID to): ChannelConnection(from, to, {}) {}
+    ~ChannelConnection() = default;
+
+    const std::vector<ForwardEvent>& forwards() const {return forwards_;};
+    ChatID from() const {return from_;};
+    ChatID to() const {return to_;};
+    ConnectionID key() const {return ConnectionID{ChatID{from_}, ChatID{to_}};}
+
+    void add_forward(const ForwardEvent& fe) {forwards_.push_back(fe);}
+    void add_forward(ForwardEvent&& fe) {forwards_.push_back(fe);}
+    void del_forward(const ForwardEvent& fe) {forwards_.erase(std::find(forwards_.begin(), forwards_.end(), fe));}
 };
 
 }

@@ -17,3 +17,4 @@ FormatStyle:     none
 
 CompilerArgs: []
 BuildPath: debug
+HeaderFilterRegex: 'src/headers/.*'
