@@ -2,10 +2,11 @@
 #define TGMAPPER__CHANNEL_NODE_H__29665435532541___
 
 #include "Helpers.hpp"
+#include <cstddef>
+#include <functional>
 #include <td/telegram/td_api.h>
 
 #include <stdexcept>
-#include <cstdint>
 
 namespace tgmapper {
 
@@ -24,19 +25,19 @@ class ChannelNode {
         TOOBIG      /// Guard for end of enum, OOB
     };
 
+    ChannelNode() = default;
     ChannelNode(ChatID id, TYPE type): id_(id), type_(type) {
         if(type_ <= TYPE::UNDEF || type_ >= TYPE::TOOBIG) throw std::invalid_argument("Passed type is invalid:" + type_to_string(type_));
     }
+    ~ChannelNode() = default;
 
     ChatID id() const {return id_;}
     TYPE type() const {return type_;}
 
     protected:
     // Other metadata can go here
-    ChatID id_;
-    TYPE type_;
-
-    ChannelNode() = default;
+    ChatID id_{0};
+    TYPE type_{TYPE::UNDEF};
 
     std::string type_to_string(TYPE type) const {
         switch(type) {
@@ -54,6 +55,13 @@ class ChannelNode {
         if(type <= TYPE::UNDEF)   return std::string("Unknown type (<= UNDEF)");
         if(type >= TYPE::TOOBIG)  return std::string("Unknown type (>= TOOBIG)");
         return std::string("Unknown type");
+    }
+};
+
+struct CNHash {
+    std::size_t operator()(const ChannelNode& k) const noexcept {
+        std::size_t h = std::hash<int53>{}(static_cast<int53>(k.id()));
+        return h ^ (std::hash<int53>{}(static_cast<int53>(k.type())) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2));
     }
 };
 
