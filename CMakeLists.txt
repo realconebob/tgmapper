@@ -59,7 +59,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 target_compile_options(tgmapper_options INTERFACE
     -Wall -Wextra -Wpedantic -Wno-unknown-pragmas
-    -Wnon-virtual-dtor -Woverloaded-virtual -Wsuggest-override
+    -Wnon-virtual-dtor -Wno-overloaded-virtual -Wsuggest-override
     -fdiagnostics-show-template-tree
     "$<$<CONFIG:Debug>:-fsanitize=address,undefined;-fno-sanitize=vptr;-fno-omit-frame-pointer;-ggdb3;-Og>"
     "$<$<CONFIG:Release>:-flto=auto>")

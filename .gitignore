@@ -4,3 +4,4 @@ release
 .vscode
 build
 tdlib-db
+secrets

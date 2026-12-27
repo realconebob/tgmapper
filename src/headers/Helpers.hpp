@@ -1,11 +1,13 @@
 #ifndef TGMAPPER__HELPERS_H__23463574731977___
 #define TGMAPPER__HELPERS_H__23463574731977___
 
-#include <exception>
 #include <stdexcept>
 #include <string>
-#include <td/telegram/td_api.h>
 #include <utility>
+#include <variant>
+
+#include <td/telegram/td_api.h>
+#include <td/telegram/td_api.hpp>
 
 namespace tgmapper {
 
@@ -21,6 +23,9 @@ class NotImplementedError: public std::logic_error {
     explicit NotImplementedError(const char* msg): std::logic_error(msg) {}
     explicit NotImplementedError(): std::logic_error("Not Implemented") {}
 };
+
+template<typename T>
+using Result = std::variant<T, td::td_api::object_ptr<td::td_api::error>>;
 
 }
 #endif

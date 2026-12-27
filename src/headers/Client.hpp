@@ -3,6 +3,7 @@
 
 #include "Helpers.hpp"
 
+#include <optional>
 #include <td/telegram/Client.h>
 #include <td/telegram/td_api.h>
 #include <td/telegram/td_api.hpp>
@@ -19,6 +20,7 @@ namespace tgmapper {
 
 class Client {
     public:
+    template<typename T> using ObjectPtr = td::td_api::object_ptr<T>;
     using Object = td::td_api::object_ptr<td::td_api::Object>;
     using Error = td::td_api::object_ptr<td::td_api::error>;
     using ResultHandler = std::function<void(Object)>;
@@ -28,12 +30,12 @@ class Client {
     using Prompt = std::function<std::string(const std::string&)>;
 
     private:
-    struct Handlers {
+    struct Handler {
         ResultHandler on_result;
         ErrorHandler on_error;
     };
 
-    std::map<td::ClientManager::RequestId, Handlers> handlers_{};
+    std::map<td::ClientManager::RequestId, Handler> handlers_{};
     std::unique_ptr<td::ClientManager> cmanager_;
     td::ClientManager::ClientId cid_;
 
@@ -41,6 +43,8 @@ class Client {
     std::string api_hash_;
     Prompt prompt_;
     td::td_api::object_ptr<td::td_api::AuthorizationState> auth_state_{};
+
+    double default_timeout_{1.0};
 
     static std::string prompt_stdin(const std::string& question) {
         std::cout << question << ": " << std::flush;
@@ -114,7 +118,6 @@ class Client {
         }
     }
 
-    protected:
     td::ClientManager::RequestId get_next_requestid() {
         static td::ClientManager::RequestId rqid{0};
         return ++rqid;
@@ -135,7 +138,7 @@ class Client {
     /// Exactly one of the handlers is called with the response. Errors are printed unless on_error is given
     void send_query(td::td_api::object_ptr<td::td_api::Function> &&f, ResultHandler on_result, ErrorHandler on_error = print_error) {
         auto qid = get_next_requestid();
-        handlers_.emplace(qid, Handlers{std::move(on_result), std::move(on_error)});
+        handlers_.emplace(qid, Handler{std::move(on_result), std::move(on_error)});
         cmanager_->send(cid_, qid, std::move(f));
     }
 
@@ -145,7 +148,7 @@ class Client {
     void login() {
         // TDLib stays silent until it gets a first request
         send_query(td::td_api::make_object<td::td_api::getOption>("version"), {});
-        while(!authorized()) poll(1.0);
+        while(!authorized()) poll(default_timeout_);
     }
 
     /// Waits up to timeout seconds for one response or update, and processes it
@@ -177,8 +180,33 @@ class Client {
         }
     }
 
+    /**
+     * @brief Send a synchronous request to Telegram. Blocks until receiving a reponse or error
+     *
+     * @tparam F The Telegram Function type being passed via the object pointer
+     * @param f The function object to send
+     * @retval (Result<typename F::ReturnType>)[Object,Error] A Result object which is either the response from Telegram, or an error
+     */
+    template<typename F>
+    Result<typename F::ReturnType> request(td::td_api::object_ptr<F> f) {
+        using Value = typename F::ReturnType;
+        std::optional<Result<Value>> result;
+
+        send_query(
+            std::move(f),
+            [&](Object o){result = td::td_api::move_object_as<typename Value::element_type>(o);},
+            [&](Error e){result = std::move(e);}
+        );
+
+        while(!result) poll(default_timeout_);
+        return std::move(*result);
+    }
+
     /// TODO: Write helper functions to get messages / forwards given a chat name
 
+    Result<ObjectPtr<td::td_api::chat>> searchPublicChat(const std::string& username) {
+        return request(td::td_api::make_object<td::td_api::searchPublicChat>(username));
+    }
 };
 
 }
