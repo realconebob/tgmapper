@@ -3,3 +3,4 @@ release
 .cache
 .vscode
 build
+tdlib-db
