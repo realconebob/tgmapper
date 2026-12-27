@@ -7,19 +7,112 @@
 #include <td/telegram/td_api.h>
 #include <td/telegram/td_api.hpp>
 
+#include <functional>
+#include <iostream>
 #include <map>
 #include <memory>
-#include <functional>
+#include <stdexcept>
+#include <string>
+#include <utility>
 
 namespace tgmapper {
 
 class Client {
-    private:
+    public:
     using Object = td::td_api::object_ptr<td::td_api::Object>;
+    using Error = td::td_api::object_ptr<td::td_api::error>;
+    using ResultHandler = std::function<void(Object)>;
+    using ErrorHandler = std::function<void(Error)>;
 
-    std::map<td::ClientManager::RequestId, std::function<void(Object)>> handlers_{};
+    /// Asks the user a question (phone number, login code, ...) and returns the answer
+    using Prompt = std::function<std::string(const std::string&)>;
+
+    private:
+    struct Handlers {
+        ResultHandler on_result;
+        ErrorHandler on_error;
+    };
+
+    std::map<td::ClientManager::RequestId, Handlers> handlers_{};
     std::unique_ptr<td::ClientManager> cmanager_;
     td::ClientManager::ClientId cid_;
+
+    td::td_api::int32 api_id_;
+    std::string api_hash_;
+    Prompt prompt_;
+    td::td_api::object_ptr<td::td_api::AuthorizationState> auth_state_{};
+
+    static std::string prompt_stdin(const std::string& question) {
+        std::cout << question << ": " << std::flush;
+        std::string answer;
+        if(!std::getline(std::cin, answer)) throw std::runtime_error("Input closed while waiting for: " + question);
+        return answer;
+    }
+
+    static void print_error(const Error& error) {
+        std::cerr << "TDLib error " << error->code_ << ": " << error->message_ << "\n";
+    }
+
+    /// Sends one login step. TDLib doesn't repeat the state after a failed step (e.g. a mistyped code), so ask again here
+    void send_auth(td::td_api::object_ptr<td::td_api::Function> &&f) {
+        send_query(std::move(f), {}, [this](Error error) {
+            print_error(error);
+            authenticate();
+        });
+    }
+
+    void send_parameters() {
+        auto params = td::td_api::make_object<td::td_api::setTdlibParameters>();
+        params->database_directory_ = "tdlib-db"; // Holds the login session. Keep it private
+        params->use_chat_info_database_ = true;   // Remember known chats between runs
+        params->api_id_ = api_id_;
+        params->api_hash_ = api_hash_;
+        params->system_language_code_ = "en";
+        params->device_model_ = "Desktop";
+        params->application_version_ = "0.5";
+
+        // Asking again can't fix bad parameters, so unlike the other steps this one is fatal
+        send_query(std::move(params), {}, [](Error error) {
+            throw std::runtime_error("TDLib rejected its parameters: " + error->message_);
+        });
+    }
+
+    /// Answers whatever TDLib currently needs to continue logging in
+    void authenticate() {
+        namespace api = td::td_api;
+
+        switch(auth_state_->get_id()) {
+            case api::authorizationStateWaitTdlibParameters::ID:
+                return send_parameters();
+
+            case api::authorizationStateWaitPhoneNumber::ID:
+                return send_auth(api::make_object<api::setAuthenticationPhoneNumber>(prompt_("Phone number (international format)"), nullptr));
+
+            case api::authorizationStateWaitEmailAddress::ID:
+                return send_auth(api::make_object<api::setAuthenticationEmailAddress>(prompt_("Email address")));
+
+            case api::authorizationStateWaitEmailCode::ID:
+                return send_auth(api::make_object<api::checkAuthenticationEmailCode>(
+                    api::make_object<api::emailAddressAuthenticationCode>(prompt_("Code sent to your email"))));
+
+            case api::authorizationStateWaitCode::ID:
+                return send_auth(api::make_object<api::checkAuthenticationCode>(prompt_("Login code")));
+
+            case api::authorizationStateWaitPassword::ID:
+                return send_auth(api::make_object<api::checkAuthenticationPassword>(prompt_("Two-step verification password")));
+
+            case api::authorizationStateReady::ID:
+            case api::authorizationStateLoggingOut::ID:
+            case api::authorizationStateClosing::ID:
+                return;
+
+            case api::authorizationStateClosed::ID:
+                throw std::runtime_error("Telegram session closed");
+
+            default: // Registration, Premium purchase, QR login
+                throw std::runtime_error("Unsupported login step. Finish it in an official Telegram app, then try again");
+        }
+    }
 
     protected:
     td::ClientManager::RequestId get_next_requestid() {
@@ -28,36 +121,63 @@ class Client {
     }
 
     public:
-    Client() {
+    Client(td::td_api::int32 api_id, std::string api_hash, Prompt prompt = prompt_stdin):
+        api_id_(api_id), api_hash_(std::move(api_hash)), prompt_(std::move(prompt)) {
         td::ClientManager::execute(td::td_api::make_object<td::td_api::setLogVerbosityLevel>(1));
         cmanager_ = std::make_unique<td::ClientManager>();
         cid_ = cmanager_->create_client_id();
-        // set log verbosity
     }
 
-    void send_query(td::td_api::object_ptr<td::td_api::Function> &&f, std::function<void(Object)> handler) {
+    // Pending handlers point back at this object, so it has to stay where it is
+    Client(const Client&) = delete;
+    Client& operator=(const Client&) = delete;
+
+    /// Exactly one of the handlers is called with the response. Errors are printed unless on_error is given
+    void send_query(td::td_api::object_ptr<td::td_api::Function> &&f, ResultHandler on_result, ErrorHandler on_error = print_error) {
         auto qid = get_next_requestid();
-        if(handler) handlers_.emplace(qid, std::move(handler));
+        handlers_.emplace(qid, Handlers{std::move(on_result), std::move(on_error)});
         cmanager_->send(cid_, qid, std::move(f));
     }
 
+    bool authorized() const {return auth_state_ && auth_state_->get_id() == td::td_api::authorizationStateReady::ID;}
+
+    /// Blocks until logged in, prompting the user where needed
+    void login() {
+        // TDLib stays silent until it gets a first request
+        send_query(td::td_api::make_object<td::td_api::getOption>("version"), {});
+        while(!authorized()) poll(1.0);
+    }
+
+    /// Waits up to timeout seconds for one response or update, and processes it
+    void poll(double timeout) {process_response(cmanager_->receive(timeout));}
+
     void process_response(td::ClientManager::Response response) {
-        if(!response.object) return; /// TODO: Consider printing a warning on certain verbosity level when this occurs
+        if(!response.object) return; // Nothing arrived before the timeout
         if(response.request_id == 0) return process_update(std::move(response.object));
 
-        // Process with a handler if one was given
-        auto handle = handlers_.find(response.request_id);
-        if(handle != handlers_.end()) {
-            handle->second(std::move(response.object));
-            handlers_.erase(handle);
+        // Taken out of the map first, so it's gone even if a handler throws
+        auto node = handlers_.extract(response.request_id);
+        if(!node) return;
+        auto& [on_result, on_error] = node.mapped();
+
+        if(response.object->get_id() == td::td_api::error::ID) {
+            if(on_error) on_error(td::td_api::move_object_as<td::td_api::error>(response.object));
+        } else if(on_result) {
+            on_result(std::move(response.object));
         }
     }
 
-    void process_update(td::td_api::object_ptr<td::td_api::Object> update) {}
+    void process_update(Object update) {
+        switch(update->get_id()) {
+            case td::td_api::updateAuthorizationState::ID:
+                auth_state_ = std::move(td::td_api::move_object_as<td::td_api::updateAuthorizationState>(update)->authorization_state_);
+                return authenticate();
+
+            default: return; // Other updates aren't needed yet
+        }
+    }
 
     /// TODO: Write helper functions to get messages / forwards given a chat name
-
-    /// TODO: Write the auth handler
 
 };
 
