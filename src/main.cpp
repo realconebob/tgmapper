@@ -1,6 +1,7 @@
 #include "Client.hpp"
 #include "ChannelGraph.hpp"
 #include "ChannelNode.hpp"
+#include "Helpers.hpp"
 #include <td/telegram/td_api.h>
 
 #include <cstdio>
@@ -21,6 +22,7 @@ int main(int argc, char *argv[]) {
     std::unordered_set<ChannelNode, CNHash> scanned{};
 
     for(;;) {
+        throw NotImplementedError("Main loop not implemented. Need to fill out the telegram facing side first");
         /** TODO:
         // Connect to telegram via Client obj
         // Fetch posts with the client

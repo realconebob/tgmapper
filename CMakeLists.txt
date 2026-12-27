@@ -61,7 +61,7 @@ target_compile_options(tgmapper_options INTERFACE
     -Wall -Wextra -Wpedantic -Wno-unknown-pragmas
     -Wnon-virtual-dtor -Woverloaded-virtual -Wsuggest-override
     -fdiagnostics-show-template-tree
-    "$<$<CONFIG:Debug>:-fsanitize=address,undefined;-fno-omit-frame-pointer;-ggdb3;-Og>"
+    "$<$<CONFIG:Debug>:-fsanitize=address,undefined;-fno-sanitize=vptr;-fno-omit-frame-pointer;-ggdb3;-Og>"
     "$<$<CONFIG:Release>:-flto=auto>")
 target_link_options(tgmapper_options INTERFACE
     "$<$<CONFIG:Debug>:-fsanitize=address,undefined>"
