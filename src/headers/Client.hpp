@@ -204,9 +204,40 @@ class Client {
 
     /// TODO: Write helper functions to get messages / forwards given a chat name
 
-    Result<ObjectPtr<td::td_api::chat>> searchPublicChat(const std::string& username) {
+    Result<ObjectPtr<td::td_api::chat>> search_public_chat(const std::string& username) {
         return request(td::td_api::make_object<td::td_api::searchPublicChat>(username));
     }
+
+    bool is_channel(ObjectPtr<td::td_api::chat> chat) const {
+        if(chat->type_->get_id() != td::td_api::chatTypeSupergroup::ID) return false;
+        auto &t = static_cast<const td::td_api::chatTypeSupergroup &>(*chat->type_);
+        return t.is_channel_;
+    }
+
+    Result<ObjectPtr<td::td_api::supergroupFullInfo>> get_super_group_full_info(int53 supergroup_id) {
+        return request(td::td_api::make_object<td::td_api::getSupergroupFullInfo>(supergroup_id));
+    }
+    Result<ObjectPtr<td::td_api::supergroupFullInfo>> get_super_group_full_info(ObjectPtr<td::td_api::chat> chat) {
+        if(chat->type_->get_id() != td::td_api::chatTypeSupergroup::ID) return make_td_error(-7, "Given chat is not a supergroup");
+        auto &t = static_cast<const td::td_api::chatTypeSupergroup &>(*chat->type_);
+        return get_super_group_full_info(t.supergroup_id_);
+    }
+
+    /// TODO: Create a wrapper for fetching the highest resolution icon image from a channel
+
+    /**
+     * @brief Get a list of similar chats to the one provided
+     *
+     * @param chat_id The chat to query
+     * @retval (Result<ObjectPtr<td::td_api::chats>>)[td::td_api::chats,Error] Returns either a tg chats object, or an error
+     */
+    Result<ObjectPtr<td::td_api::chats>> get_similar_chats(int53 chat_id) {
+        return request(td::td_api::make_object<td::td_api::getChatSimilarChats>(chat_id));
+    }
+
+    /** TODO: Message crawler. Might not jive well with the rest of the tg architecture. use getChatHistory to fetch upto 100
+    //  messages, analyze those for forwards, then search another 100 from the highest message id. Do this until reaching the end
+    // of the chat history, then return an array of messages that contain forwards */
 };
 
 }

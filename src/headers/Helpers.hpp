@@ -27,5 +27,9 @@ class NotImplementedError: public std::logic_error {
 template<typename T>
 using Result = std::variant<T, td::td_api::object_ptr<td::td_api::error>>;
 
+inline td::td_api::object_ptr<td::td_api::error> make_td_error(td::td_api::int32 code, std::string const &message) {
+    return td::td_api::make_object<td::td_api::error>(code, message);
+}
+
 }
 #endif

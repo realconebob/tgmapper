@@ -2,11 +2,13 @@
 #define TGMAPPER__CHANNEL_NODE_H__29665435532541___
 
 #include "Helpers.hpp"
+
 #include <cstddef>
 #include <functional>
 #include <td/telegram/td_api.h>
 
 #include <stdexcept>
+#include <utility>
 
 namespace tgmapper {
 
@@ -33,11 +35,27 @@ class ChannelNode {
 
     ChatID id() const {return id_;}
     TYPE type() const {return type_;}
+    const td::td_api::supergroupFullInfo* full_info() const {
+        if(sginfo_) return sginfo_.get();
+        return nullptr;
+    }
 
     protected:
+    friend class ChannelGraph; // ChannelGraph should now be able to update nodes
+
     // Other metadata can go here
     ChatID id_{0};
     TYPE type_{TYPE::UNDEF};
+    td::td_api::object_ptr<td::td_api::supergroupFullInfo> sginfo_{nullptr};
+
+    void update_vals(ChatID id) {id_ = id;}
+    void update_vals(TYPE type) {type_ = type;}
+    void update_vals(td::td_api::object_ptr<td::td_api::supergroupFullInfo>&& sginfo) {sginfo_ = std::move(sginfo);}
+    void update_vals(ChatID id, TYPE type, td::td_api::object_ptr<td::td_api::supergroupFullInfo>&& sginfo) {
+        update_vals(id);
+        update_vals(type);
+        update_vals(std::move(sginfo));
+    }
 
     std::string type_to_string(TYPE type) const {
         switch(type) {
