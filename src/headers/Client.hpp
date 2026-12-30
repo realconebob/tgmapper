@@ -3,8 +3,6 @@
 
 #include "Helpers.hpp"
 #include "MessageProcessor.hpp"
-#include "td/telegram/telegram_api.h"
-#include "tdutils/td/utils/int_types.h"
 
 #include <optional>
 #include <td/telegram/Client.h>
@@ -261,7 +259,7 @@ class Client {
         }
 
         holding.shrink_to_fit();
-        return td::td_api::make_object<td::td_api::messages>(static_cast<td::int32>(holding.size()), std::move(holding));
+        return td::td_api::make_object<td::td_api::messages>(static_cast<td::td_api::int32>(holding.size()), std::move(holding));
     }
 
     /** TODO: Message crawler. Might not jive well with the rest of the tg architecture. use getChatHistory to fetch upto 100
