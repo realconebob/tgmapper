@@ -2,6 +2,9 @@
 #define TGMAPPER__CLIENT_H__6930210018730___
 
 #include "Helpers.hpp"
+#include "MessageProcessor.hpp"
+#include "td/telegram/telegram_api.h"
+#include "tdutils/td/utils/int_types.h"
 
 #include <optional>
 #include <td/telegram/Client.h>
@@ -20,7 +23,6 @@ namespace tgmapper {
 
 class Client {
     public:
-    template<typename T> using ObjectPtr = td::td_api::object_ptr<T>;
     using Object = td::td_api::object_ptr<td::td_api::Object>;
     using Error = td::td_api::object_ptr<td::td_api::error>;
     using ResultHandler = std::function<void(Object)>;
@@ -233,6 +235,33 @@ class Client {
      */
     Result<ObjectPtr<td::td_api::chats>> get_similar_chats(int53 chat_id) {
         return request(td::td_api::make_object<td::td_api::getChatSimilarChats>(chat_id));
+    }
+
+    Result<ObjectPtr<td::td_api::messages>> get_messages_with_forawrds(ObjectPtr<td::td_api::messages> messages) {
+        MessageProcessor mp{};
+        std::vector<ObjectPtr<td::td_api::message>> holding{};
+        for(auto& message: messages->messages_) {
+            auto actual = message.get();
+            if(!actual->is_channel_post_) {goto NO_FORWARD;} // Not parsing non-channel posts
+
+             // There definitely is forward info, check that it's from and to another channel
+            if(actual->forward_info_) {
+                auto origin = actual->forward_info_->origin_.get();
+                if(origin->get_id() != td::td_api::messageOriginChannel::ID) {goto NO_FORWARD;} // Don't want to deal with a forward that isn't another channel
+                goto HAS_FORWARD;
+            }
+
+            if(mp.dispatch(message)) goto HAS_FORWARD;
+
+            NO_FORWARD:
+            continue;
+
+            HAS_FORWARD:
+            holding.push_back(std::move(message));
+        }
+
+        holding.shrink_to_fit();
+        return td::td_api::make_object<td::td_api::messages>(static_cast<td::int32>(holding.size()), std::move(holding));
     }
 
     /** TODO: Message crawler. Might not jive well with the rest of the tg architecture. use getChatHistory to fetch upto 100

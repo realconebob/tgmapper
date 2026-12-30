@@ -16,6 +16,7 @@ using int53 = td::td_api::int53;
 enum class ChatID: int53 {};
 enum class SupergroupID: int53 {};
 using ConnectionID = std::pair<ChatID, ChatID>;
+template<typename T> using ObjectPtr = td::td_api::object_ptr<T>;
 
 class NotImplementedError: public std::logic_error {
     public:
