@@ -2,3 +2,6 @@
     path = src/td
 	url = https://github.com/tdlib/td
 	ignore = dirty
+[submodule "src/raylib"]
+	path = src/raylib
+	url = https://github.com/raysan5/raylib
