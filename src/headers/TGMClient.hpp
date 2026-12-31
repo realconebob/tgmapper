@@ -236,7 +236,7 @@ class Client {
         return request(td::td_api::make_object<td::td_api::getChatSimilarChats>(chat_id));
     }
 
-    ObjectPtr<td::td_api::messages> get_messages_with_potential_forawrds(ObjectPtr<td::td_api::messages> messages) {
+    Result<ObjectPtr<td::td_api::messages>> get_messages_with_forawrds(ObjectPtr<td::td_api::messages> messages) {
         MessageProcessor mp{};
         std::vector<ObjectPtr<td::td_api::message>> holding{static_cast<std::size_t>(messages->total_count_)};
         for(auto& message: messages->messages_) {
@@ -249,6 +249,20 @@ class Client {
                 if(origin->get_id() != td::td_api::messageOriginChannel::ID) {goto NO_FORWARD;} // Don't want to deal with a forward that isn't another channel
                 goto HAS_FORWARD;
             }
+
+            // Set mp's callbacks (placeholders for now)
+            mp.url_handler = [&](MessageProcessor::CR_FormattedText t){
+                std::cout << t->text_ << std::endl;
+                return true;
+            };
+            mp.mention_handler = [&](MessageProcessor::CR_FormattedText t){
+                std::cout << t->text_ << std::endl;
+                return true;
+            };
+            mp.texturl_handler = [&](MessageProcessor::CR_FormattedText t){
+                std::cout << t->text_ << std::endl;
+                return true;
+            };
 
             if(mp.dispatch(message)) goto HAS_FORWARD;
 
