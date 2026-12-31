@@ -12,9 +12,7 @@ Checks: '
     '
 
 WarningsAsErrors: '*,-llvm*'
-HeaderFilterRegex: ''
+HeaderFilterRegex: 'src/headers/.*'
 FormatStyle:     none
 
-CompilerArgs: []
-BuildPath: debug
-HeaderFilterRegex: 'src/headers/.*'
+CompilerArgs: [-std=c++20]

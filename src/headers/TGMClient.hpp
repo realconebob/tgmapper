@@ -4,11 +4,12 @@
 #include "Helpers.hpp"
 #include "MessageProcessor.hpp"
 
-#include <optional>
 #include <td/telegram/Client.h>
 #include <td/telegram/td_api.h>
 #include <td/telegram/td_api.hpp>
 
+#include <cstddef>
+#include <optional>
 #include <functional>
 #include <iostream>
 #include <map>
@@ -235,9 +236,9 @@ class Client {
         return request(td::td_api::make_object<td::td_api::getChatSimilarChats>(chat_id));
     }
 
-    Result<ObjectPtr<td::td_api::messages>> get_messages_with_forawrds(ObjectPtr<td::td_api::messages> messages) {
+    ObjectPtr<td::td_api::messages> get_messages_with_potential_forawrds(ObjectPtr<td::td_api::messages> messages) {
         MessageProcessor mp{};
-        std::vector<ObjectPtr<td::td_api::message>> holding{};
+        std::vector<ObjectPtr<td::td_api::message>> holding{static_cast<std::size_t>(messages->total_count_)};
         for(auto& message: messages->messages_) {
             auto actual = message.get();
             if(!actual->is_channel_post_) {goto NO_FORWARD;} // Not parsing non-channel posts

@@ -1,4 +1,4 @@
-#include "Client.hpp"
+#include "TGMClient.hpp"
 #include "ChannelGraph.hpp"
 #include "ChannelNode.hpp"
 #include "Helpers.hpp"

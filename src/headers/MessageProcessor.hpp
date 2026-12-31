@@ -1,29 +1,39 @@
+#ifndef TGMAPPER__MESSAGEPROCESSOR_H__17376307723711___
+#define TGMAPPER__MESSAGEPROCESSOR_H__17376307723711___
 
 #include "Helpers.hpp"
 #include "td/telegram/td_api.h"
-
-#include <vector>
 
 namespace tgmapper {
 
 class MessageProcessor {
     private:
-    bool process_textEntities(const std::vector<ObjectPtr<td::td_api::textEntity>>& e) const {
-        for(auto& entity: e) {
-            auto actual = entity.get();
-            switch(actual->type_->get_id()) {
+
+    bool process_textEntities(const ObjectPtr<td::td_api::formattedText>& text) const {
+        auto& e = text->entities_;
+        for(auto& ent: e) {
+            auto entity = ent.get();
+            switch(entity->type_->get_id()) {
                 case td::td_api::textEntityTypeUrl::ID:     [[fallthrough]];
                 case td::td_api::textEntityTypeMention::ID: [[fallthrough]];
                 case td::td_api::textEntityTypeTextUrl::ID: return true;
+
+                default: return false;
             }
         }
+
+        // Issue here is that to verify that a post which may contain a forward actually does requires contacting Telegram.
+        // This is fine, but that also limits what processing can be done in this class without passing the client.
+        // I could, but I really don't want to. Separation of responsibilities and all that. Perhaps the dispatch can simply
+        // filter out posts that definitely don't contain a forward, and only keep those that might, so that the client
+        // can then iterate through that filtered list to check
 
         return false;
     }
 
     /// Optional text fields (e.g. captions) can be null in TDLib, which counts as having no links
     bool process_formattedText(const ObjectPtr<td::td_api::formattedText>& text) const {
-        return text && process_textEntities(text->entities_);
+        return text && process_textEntities(text);
     }
 
     bool _process_messageText       (const ObjectPtr<td::td_api::message>& text) const {
@@ -124,6 +134,24 @@ class MessageProcessor {
             default: return false; // Stickers, service messages, etc. have no text to check
         }
     }
+
+    static std::size_t utf16_to_byte(const std::string_view& s, std::int32_t units) {
+        std::size_t i = 0;
+        while (i < s.size() && units > 0) {
+            const auto c = static_cast<unsigned char>(s[i]);
+            const int len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+            units -= (len == 4) ? 2 : 1;
+            i += len;
+        }
+        return i < s.size() ? i : s.size();
+    }
+
+    static std::string_view entity_text(const std::string_view& s, std::int32_t offset, std::int32_t length) {
+        const auto begin = utf16_to_byte(s, offset);
+        return s.substr(begin, utf16_to_byte(s.substr(begin), length));
+    }
 };
 
 }
+
+#endif
