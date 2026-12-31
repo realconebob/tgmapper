@@ -48,8 +48,26 @@ else()
 endif()
 
 # ---------------------------------------------------------------------------
+# raylib (git submodule at src/raylib), pulled in the same way as TDLib.
+# It builds as a static library with its own bundled copy of GLFW.
+# ---------------------------------------------------------------------------
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/raylib/CMakeLists.txt")
+  message(FATAL_ERROR
+    "raylib submodule is missing. Run: git submodule update --init --depth 1 src/raylib")
+endif()
+
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.25)
+  add_subdirectory(src/raylib EXCLUDE_FROM_ALL SYSTEM)
+else()
+  add_subdirectory(src/raylib EXCLUDE_FROM_ALL)
+endif()
+
+# raylib leaves JPEG loading out by default, and channel icons can be JPEGs.
+target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1)
+
+# ---------------------------------------------------------------------------
 # Settings for tgmapper's own code only. Targets get these by linking
-# tgmapper::options; nothing here leaks into TDLib.
+# tgmapper::options; nothing here leaks into TDLib or raylib.
 # ---------------------------------------------------------------------------
 add_library(tgmapper_options INTERFACE)
 add_library(tgmapper::options ALIAS tgmapper_options)
@@ -74,7 +92,7 @@ if(ENABLE_CLANG_TIDY)
   endif()
 endif()
 
-# Call on each of our own targets (not TDLib's) to turn clang-tidy on for it.
+# Call on each of our own targets (not the submodules') to turn clang-tidy on.
 function(tgmapper_enable_clang_tidy target)
   if(ENABLE_CLANG_TIDY)
     set_target_properties(${target} PROPERTIES CXX_CLANG_TIDY "${CLANGTIDY}")
